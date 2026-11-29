@@ -10,6 +10,13 @@ import type { Evaluation, Question } from "./types";
  * the caller has no paid/free AI session (`opts.ai === false`), or the AI call fails.
  */
 
+/** A short, secret-free reason why Claude wasn't used, returned as `aiError` so setup problems can be diagnosed. */
+export function aiErrorCode(err: unknown): string {
+  const status = (err as { status?: unknown })?.status;
+  if (typeof status === "number") return `http-${status}`;
+  return (err as Error)?.name === "TypeError" ? "network" : "error";
+}
+
 export interface AiOptions {
   /** Whether this request may use Claude. Routes decide this from the user's plan; defaults to "a key is set". */
   ai?: boolean;
@@ -38,16 +45,19 @@ export async function questionHandler(input: unknown, opts: AiOptions = {}): Pro
         .slice(0, MAX_QUESTIONS)
     : [];
 
+  let aiError: string | undefined;
   if (opts.ai ?? aiEnabled()) {
     try {
       const q = await aiNextQuestion(b.role, b.difficulty, previous, index);
       if (q) return { status: 200, body: { question: q, mode: "ai" } };
+      aiError = "empty";
     } catch (err) {
-      console.error("[ai] question generation failed, using demo bank:", (err as Error).message);
+      aiError = aiErrorCode(err);
+      console.error(`[ai] question generation failed (${aiError}), using demo bank:`, (err as Error).message);
     }
   }
   const list = pickQuestions(b.role, b.difficulty, index + 1, seed);
-  return { status: 200, body: { question: list[Math.min(index, list.length - 1)], mode: "demo" } };
+  return { status: 200, body: { question: list[Math.min(index, list.length - 1)], mode: "demo", ...(aiError ? { aiError } : {}) } };
 }
 
 function isQuestion(q: unknown): q is Question {
@@ -70,12 +80,14 @@ export async function evaluateHandler(input: unknown, opts: AiOptions = {}): Pro
 
   if (!answer) return { status: 200, body: { evaluation: evaluateLocally(question, "", b.difficulty), mode: "demo" } };
 
+  let aiError: string | undefined;
   if (opts.ai ?? aiEnabled()) {
     try {
       return { status: 200, body: { evaluation: await aiEvaluate(b.role, b.difficulty, question, answer), mode: "ai" } };
     } catch (err) {
-      console.error("[ai] evaluation failed, using demo scorer:", (err as Error).message);
+      aiError = aiErrorCode(err);
+      console.error(`[ai] evaluation failed (${aiError}), using demo scorer:`, (err as Error).message);
     }
   }
-  return { status: 200, body: { evaluation: evaluateLocally(question, answer, b.difficulty), mode: "demo" } };
+  return { status: 200, body: { evaluation: evaluateLocally(question, answer, b.difficulty), mode: "demo", ...(aiError ? { aiError } : {}) } };
 }

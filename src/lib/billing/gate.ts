@@ -6,9 +6,16 @@ import { aiAllowed, bearer } from "./handlers";
  * signed-in caller has an open AI session with calls left. Otherwise the route uses its demo engine.
  */
 export async function aiGate(request: Request, body: unknown): Promise<boolean> {
-  if (!process.env.ANTHROPIC_API_KEY?.trim()) return false;
+  return (await aiGateReason(request, body)) === "on";
+}
+
+/** Why Claude is or isn't used for this request: "on", "no-key", "no-billing", "no-session" or "session-rejected". */
+export async function aiGateReason(request: Request, body: unknown): Promise<string> {
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) return "no-key";
   const deps = billingDeps();
-  if (!deps) return false;
+  if (!deps) return "no-billing";
   const session = (body as { session?: unknown } | null)?.session;
-  return aiAllowed(deps, bearer(request.headers.get("authorization")), session).catch(() => false);
+  if (!session) return "no-session";
+  const ok = await aiAllowed(deps, bearer(request.headers.get("authorization")), session).catch(() => false);
+  return ok ? "on" : "session-rejected";
 }

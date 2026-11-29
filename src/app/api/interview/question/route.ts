@@ -1,5 +1,5 @@
 import { questionHandler } from "@/lib/api-handlers";
-import { aiGate } from "@/lib/billing/gate";
+import { aiGateReason } from "@/lib/billing/gate";
 
 export async function POST(request: Request) {
   let input: unknown;
@@ -9,6 +9,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
   // Claude is used only for a signed-in user with an open AI session (free uses or a paid plan).
-  const { status, body } = await questionHandler(input, { ai: await aiGate(request, input) });
-  return Response.json(body, { status });
+  const gate = await aiGateReason(request, input);
+  const { status, body } = await questionHandler(input, { ai: gate === "on" });
+  return Response.json(body, { status, headers: { "x-ai-gate": gate } });
 }

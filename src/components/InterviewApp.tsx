@@ -249,7 +249,7 @@ export function InterviewApp() {
                   <div className={`absolute -top-10 -right-10 h-28 w-28 rounded-full bg-gradient-to-br ${r.accent} opacity-20 blur-2xl transition group-hover:opacity-40`} />
                   <div className="relative flex items-start justify-between">
                     <span className="text-3xl">{r.icon}</span>
-                    {locked ? <span className="chip border-amber-300/30 text-amber-200">🔒 Pro</span> : active ? <span className="chip text-cyan-200">Selected</span> : null}
+                    {locked ? <span className="chip border-amber-300/30 text-amber-200">{billing ? "🔒 Paid plan" : "🔒 Pro"}</span> : active ? <span className="chip text-cyan-200">Selected</span> : null}
                   </div>
                   <h3 className="relative mt-4 font-semibold">{r.title}</h3>
                   <p className="relative mt-1 text-sm text-white/50">{r.tagline}</p>
@@ -296,7 +296,7 @@ export function InterviewApp() {
               ))}
             </div>
             <p className="mt-3 text-xs text-white/40">
-              questions · {plan === "pro" ? `up to ${maxQuestions}` : <>Pro unlocks up to {PRO_MAX_QUESTIONS}. <Link href="/pricing" className="text-cyan-300 hover:underline">Upgrade</Link></>}
+              questions · {plan === "pro" ? `up to ${maxQuestions}` : <>{billing ? "Day pass and Monthly unlock" : "Pro unlocks"} up to {PRO_MAX_QUESTIONS}. <Link href="/pricing" className="text-cyan-300 hover:underline">{billing ? "See plans" : "Upgrade"}</Link></>}
             </p>
           </section>
 

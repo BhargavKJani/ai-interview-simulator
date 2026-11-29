@@ -12,7 +12,7 @@ export function aiEnabled(): boolean {
 
 let client: Anthropic | null = null;
 function getClient() {
-  client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, ...(process.env.ANTHROPIC_WORKSPACE_ID?.trim() ? { defaultHeaders: { "anthropic-workspace-id": process.env.ANTHROPIC_WORKSPACE_ID.trim() } } : {}) });
   return client;
 }
 

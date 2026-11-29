@@ -4,8 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getPlan } from "@/lib/history";
-import { PAID_PLANS } from "@/lib/billing/config";
 import { useAccount } from "./AccountProvider";
+import { AccountButton } from "./AccountButton";
 import type { Plan } from "@/lib/types";
 
 const LINKS = [
@@ -59,27 +59,7 @@ export function Nav() {
 
         <div className="flex items-center gap-3">
           {acc.billing ? (
-            acc.account ? (
-              <>
-                <Link
-                  href="/pricing"
-                  data-testid="plan-badge"
-                  className={`chip ${acc.account.paid ? "border-amber-300/40 bg-amber-300/10 text-amber-200" : ""}`}
-                  title={acc.email ?? undefined}
-                >
-                  {acc.account.paid
-                    ? `★ ${PAID_PLANS[acc.account.plan as "day" | "month"].name} · ${acc.account.left} left`
-                    : `Free · ${acc.account.left} AI left`}
-                </Link>
-                <button className="hidden text-sm text-white/50 hover:text-white md:inline" onClick={() => void acc.signOut()}>
-                  Sign out
-                </button>
-              </>
-            ) : (
-              <button className="btn-ghost !px-4 !py-2 text-sm" onClick={() => void acc.signIn()} data-testid="sign-in">
-                Sign in<span className="hidden sm:inline">&nbsp;with Google</span>
-              </button>
-            )
+            <AccountButton />
           ) : (
             <span
               data-testid="plan-badge"

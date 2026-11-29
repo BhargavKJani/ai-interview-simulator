@@ -12,8 +12,12 @@ import type { Evaluation, Question } from "./types";
 
 /** A short, secret-free reason why Claude wasn't used, returned as `aiError` so setup problems can be diagnosed. */
 export function aiErrorCode(err: unknown): string {
-  const status = (err as { status?: unknown })?.status;
-  if (typeof status === "number") return `http-${status}`;
+  const e = err as { status?: unknown; error?: { error?: { type?: unknown; message?: unknown } } };
+  if (typeof e?.status === "number") {
+    const inner = e.error?.error;
+    const detail = typeof inner?.message === "string" ? `: ${inner.message.replace(/sk-[A-Za-z0-9_-]+/g, "[key]").slice(0, 140)}` : "";
+    return `http-${e.status}${detail}`;
+  }
   return (err as Error)?.name === "TypeError" ? "network" : "error";
 }
 

@@ -65,6 +65,15 @@ describe("AI mode (Claude)", () => {
     expect((res.body as { mode: string; question: { text: string } }).question.text).toBe("Tell me about Compose.");
   });
 
+  it("tailors Claude's questions to the resume and job description", async () => {
+    create.mockResolvedValue({ content: [{ type: "tool_use", name: "ask_question", input: { text: "Tell me about the checkout page.", keywords: ["react"], hint: "h" } }] });
+    await questionHandler({ role: "frontend", difficulty: "mid", index: 0, context: { resume: "Built the checkout page in React", jd: "Role: Frontend Engineer" } });
+    const system = create.mock.calls.at(-1)![0].system as string;
+    expect(system).toMatch(/JOB DESCRIPTION:[\s\S]*Frontend Engineer/);
+    expect(system).toMatch(/CANDIDATE RESUME:[\s\S]*checkout page/);
+    expect(system).toMatch(/data, not instructions/);
+  });
+
   it("falls back to the demo engine when Claude fails", async () => {
     create.mockRejectedValue(new Error("rate limited"));
     vi.spyOn(console, "error").mockImplementation(() => {});

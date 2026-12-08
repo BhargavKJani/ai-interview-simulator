@@ -46,6 +46,7 @@ export const PRICING_COPY = {
 export const PLAN_FEATURES: Record<PlanId, string[]> = {
   free: [
     `${FREE_LIMIT} AI interviews with Claude`,
+    "Resume ↔ job match score and missing skills",
     "Unlimited practice on the demo question bank",
     "Up to 5 questions per interview",
     "Frontend, Android, Data Analyst and HR roles",
@@ -55,14 +56,14 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     `Up to ${PAID_PLANS.day.limit} AI interviews in 24 hours`,
     "All 6 roles, including Backend and Product Manager",
     "Up to 10 questions per interview",
-    "Adaptive follow-up questions and model answers",
+    "Interviews tailored to your resume and the job post",
     "Perfect the night before an interview",
   ],
   month: [
     `Up to ${PAID_PLANS.month.limit} AI interviews in 30 days`,
     "All 6 roles, including Backend and Product Manager",
     "Up to 10 questions per interview",
-    "Adaptive follow-up questions and model answers",
+    "Interviews tailored to your resume and the job post",
     "Best value for placement season",
   ],
 };

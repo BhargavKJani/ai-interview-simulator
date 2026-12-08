@@ -32,6 +32,12 @@ export function ReportCardView({ session }: { session: InterviewSession }) {
             <h2 className="mt-1 font-[family-name:var(--font-display)] text-3xl font-bold">
               {role?.icon} {role?.title} <span className="text-white/40">· {session.difficulty}</span>
             </h2>
+            {session.target && (
+              <p className="mt-1 text-sm text-cyan-200" data-testid="report-target">
+                🎯 Practice for {session.target.title}
+                {session.target.score !== null && <span className="text-white/50"> · resume match {session.target.score}%</span>}
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap justify-center gap-2 md:justify-start">
               <span className="chip !text-sm">
                 Grade <b className="ml-1 text-white" data-testid="grade">{report.grade}</b>

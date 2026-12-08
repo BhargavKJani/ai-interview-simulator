@@ -3,7 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://ai-interview-simulator-eta-seven.vercel.app"><img alt="Live demo" src="https://img.shields.io/badge/%F0%9F%9A%80%20Live%20demo-Open%20app-ff2d95?style=for-the-badge"></a>
+  <a href="https://ai-interview-simulator-eta-seven.vercel.app"><a href="https://github.com/BhargavKJani/ai-interview-simulator/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/BhargavKJani/ai-interview-simulator/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="Live demo" src="https://img.shields.io/badge/%F0%9F%9A%80%20Live%20demo-Open%20app-ff2d95?style=for-the-badge"></a>
   <br/><a href="https://ai-interview-simulator-eta-seven.vercel.app">ai-interview-simulator-eta-seven.vercel.app</a>
 </p>
 
@@ -192,3 +193,9 @@ scripts/make-gif.mjs   # PNG frames → docs/demo.gif without ffmpeg
 ## 📄 License
 
 [MIT](LICENSE) © 2026 Bhargav Jani
+
+## CI/CD
+
+Every push and pull request runs **GitHub Actions** (`.github/workflows/ci.yml`): typecheck, lint, unit tests, production build and Playwright browser tests. Vercel deploys `main` automatically, and `.github/workflows/smoke.yml` checks the live site daily and on demand (pages, `/api/status`, payments and AI switched on) with `scripts/smoke.sh`.
+
+Working on this repo with Claude Code? See `.claude/skills/interviewai` (features → code, rules) and `.claude/skills/release` (how to ship and roll back).

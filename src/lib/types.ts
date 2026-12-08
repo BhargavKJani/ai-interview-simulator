@@ -50,6 +50,8 @@ export interface InterviewSession {
   finishedAt: string; // ISO
   turns: Turn[];
   mode: "ai" | "demo";
+  /** Set when the interview was tailored to a real job (resume + job description). */
+  target?: { title: string; score: number | null };
 }
 
 export interface ReportCard {

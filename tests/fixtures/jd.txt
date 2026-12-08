@@ -1,0 +1,9 @@
+Role: Frontend Engineer (React)
+Location: Bengaluru · 2-4 years
+
+We are looking for a frontend engineer to build fast, accessible web apps.
+Requirements:
+- Strong React, TypeScript and Next.js
+- Experience with Redux or similar state management
+- Accessibility (WCAG) and Core Web Vitals
+- Unit testing with Jest; GraphQL is a plus

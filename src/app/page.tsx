@@ -3,16 +3,16 @@ import { Pricing } from "@/components/Pricing";
 import { ROLES } from "@/lib/roles";
 
 const FEATURES = [
+  { icon: "📄", title: "Practice for a real job", body: "Upload your resume and paste the job post. See your match score and missing skills, then get questions about your own projects and what this job asks for." },
   { icon: "🎙️", title: "Voice-first interviews", body: "The interviewer speaks each question aloud and transcribes your spoken answer in real time with the Web Speech API." },
   { icon: "🧠", title: "Claude-powered feedback", body: "Every answer is scored on clarity, depth and relevance, with strengths, fixes and a model answer outline." },
   { icon: "🎯", title: "Role & level specific", body: "Frontend, Android, Backend, Data, PM and HR rounds at junior, mid and senior difficulty." },
   { icon: "📊", title: "Report card", body: "A hire-signal verdict, grade, skill radar and question-by-question breakdown after every session." },
   { icon: "📈", title: "Progress dashboard", body: "Track score trends, streaks and per-role averages so you know exactly when you're ready." },
-  { icon: "⚡", title: "No API key? No problem", body: "No API key? A built-in demo engine scores answers instantly so you can practise anywhere." },
 ];
 
 const STEPS = [
-  { n: "01", title: "Pick a role & level", body: "Choose from 6 tracks and 3 difficulty levels." },
+  { n: "01", title: "Pick a role or a real job", body: "Choose from 6 tracks, or add your resume and a job post." },
   { n: "02", title: "Answer out loud", body: "Talk like the real thing, or type if you prefer." },
   { n: "03", title: "Get scored instantly", body: "See what landed, what didn't, and how to fix it." },
   { n: "04", title: "Level up", body: "Repeat, track progress, and walk in confident." },

@@ -1,0 +1,14 @@
+Riya Sharma
+Pune, Maharashtra · riya@example.com
+
+SKILLS
+JavaScript, TypeScript, React, Redux, HTML, CSS, Git, REST APIs, Jest
+
+EXPERIENCE
+Frontend Developer, ShopKart (2023 – present)
+• Built the checkout page in React and TypeScript, cutting drop-off by 18%
+• Migrated 40 screens from class components to hooks with zero downtime
+• Improved Lighthouse performance score from 52 to 91 by lazy loading images
+
+PROJECTS
+• Developed a Hindi-English expense tracker PWA used by 2,000 students

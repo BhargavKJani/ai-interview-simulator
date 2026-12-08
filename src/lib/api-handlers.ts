@@ -2,6 +2,7 @@ import { aiEnabled, aiEvaluate, aiNextQuestion, MODEL } from "./ai";
 import { billingEnabled } from "./billing/config";
 import { isDifficulty, isRoleId, pickQuestions } from "./roles";
 import { evaluateLocally } from "./scoring";
+import { analyse, readContext, tailoredQuestions } from "./tailor";
 import type { Evaluation, Question } from "./types";
 
 /**
@@ -49,10 +50,12 @@ export async function questionHandler(input: unknown, opts: AiOptions = {}): Pro
         .slice(0, MAX_QUESTIONS)
     : [];
 
+  const job = readContext(b.context);
+
   let aiError: string | undefined;
   if (opts.ai ?? aiEnabled()) {
     try {
-      const q = await aiNextQuestion(b.role, b.difficulty, previous, index);
+      const q = await aiNextQuestion(b.role, b.difficulty, previous, index, job);
       if (q) return { status: 200, body: { question: q, mode: "ai" } };
       aiError = "empty";
     } catch (err) {
@@ -60,7 +63,9 @@ export async function questionHandler(input: unknown, opts: AiOptions = {}): Pro
       console.error(`[ai] question generation failed (${aiError}), using demo bank:`, (err as Error).message);
     }
   }
-  const list = pickQuestions(b.role, b.difficulty, index + 1, seed);
+  // Demo engine: questions about this resume and job first, then the role's question bank.
+  const tailored = job ? tailoredQuestions(analyse(job.resume, job.jd), b.difficulty) : [];
+  const list = [...tailored, ...pickQuestions(b.role, b.difficulty, index + 1, seed)];
   return { status: 200, body: { question: list[Math.min(index, list.length - 1)], mode: "demo", ...(aiError ? { aiError } : {}) } };
 }
 
@@ -87,7 +92,7 @@ export async function evaluateHandler(input: unknown, opts: AiOptions = {}): Pro
   let aiError: string | undefined;
   if (opts.ai ?? aiEnabled()) {
     try {
-      return { status: 200, body: { evaluation: await aiEvaluate(b.role, b.difficulty, question, answer), mode: "ai" } };
+      return { status: 200, body: { evaluation: await aiEvaluate(b.role, b.difficulty, question, answer, readContext(b.context)), mode: "ai" } };
     } catch (err) {
       aiError = aiErrorCode(err);
       console.error(`[ai] evaluation failed (${aiError}), using demo scorer:`, (err as Error).message);

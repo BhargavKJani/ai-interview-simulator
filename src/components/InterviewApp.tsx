@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   canStartInterview, FREE_DAILY_LIMIT, FREE_MAX_QUESTIONS, getPlan, loadHistory, PRO_MAX_QUESTIONS, saveSession,
 } from "@/lib/history";
@@ -12,6 +12,11 @@ import { USE_NAME } from "@/lib/billing/config";
 import { useAccount } from "./AccountProvider";
 import { ScoreBars, ScoreRing } from "./Charts";
 import { ReportCardView } from "./ReportCardView";
+import { JobPanel, type JobDraft } from "./JobPanel";
+import { analyse } from "@/lib/tailor";
+
+const JOB_KEY = "interviewai.job";
+const EMPTY_JOB: JobDraft = { resume: "", jd: "" };
 
 type Phase = "setup" | "interview" | "report";
 
@@ -55,12 +60,51 @@ export function InterviewApp() {
 
   const speech = useSpeech();
 
+  // "Practice for a real job": resume + job description, kept on this device only.
+  const [job, setJob] = useState<JobDraft>(EMPTY_JOB);
+  const [jobOn, setJobOn] = useState(false);
+  const profile = useMemo(() => (job.resume.trim() || job.jd.trim() ? analyse(job.resume, job.jd) : null), [job]);
+  const jobContext = useMemo(() => (jobOn && profile ? { resume: job.resume, jd: job.jd } : undefined), [jobOn, profile, job]);
+  const updateJob = (next: JobDraft) => {
+    const hadJd = Boolean(job.jd.trim());
+    setJob(next);
+    if (next.resume.trim() || next.jd.trim()) setJobOn(true);
+    // Pick the matching role the first time a job description is pasted.
+    if (!hadJd && next.jd.trim()) {
+      const guess = analyse(next.resume, next.jd).role;
+      if (guess) setRole(guess);
+    }
+    try {
+      localStorage.setItem(JOB_KEY, JSON.stringify(next));
+    } catch {
+      /* storage full or blocked */
+    }
+  };
+  const clearJob = () => {
+    setJob(EMPTY_JOB);
+    setJobOn(false);
+    try {
+      localStorage.removeItem(JOB_KEY);
+    } catch {
+      /* ignore */
+    }
+  };
+
   useEffect(() => {
     const p = getPlan();
     // Hydrate plan/quota from localStorage after mount.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPlan(p);
     setRemaining(canStartInterview(p, loadHistory()).remaining);
+    try {
+      const saved = JSON.parse(localStorage.getItem(JOB_KEY) ?? "null") as JobDraft | null;
+      if (saved && typeof saved.resume === "string" && typeof saved.jd === "string" && (saved.resume || saved.jd)) {
+        setJob(saved);
+        setJobOn(true);
+      }
+    } catch {
+      /* ignore bad saved data */
+    }
     fetch("/api/status").then((r) => r.json()).then((s) => setAiMode(!!s.ai)).catch(() => setAiMode(false));
   }, []);
 
@@ -89,7 +133,7 @@ export function InterviewApp() {
       try {
         const sessionId = aiSessionRef.current;
         const data = await postJSON<{ question: Question; mode: "ai" | "demo" }>("/api/interview/question", {
-          role, difficulty, index: i, seed: s, session: sessionId ?? undefined,
+          role, difficulty, index: i, seed: s, session: sessionId ?? undefined, context: jobContext,
           previous: prev.map((t) => ({ question: t.question.text, answer: t.answer })),
         }, sessionId ? await acc.token() : "");
         setQuestion(data.question);
@@ -105,7 +149,7 @@ export function InterviewApp() {
         setLoading(false);
       }
     },
-    [role, difficulty, voice, speech, acc],
+    [role, difficulty, voice, speech, acc, jobContext],
   );
 
   const start = async () => {
@@ -140,7 +184,7 @@ export function InterviewApp() {
     try {
       const sessionId = aiSessionRef.current;
       const data = await postJSON<{ evaluation: Evaluation; mode: "ai" | "demo" }>("/api/interview/evaluate", {
-        role, difficulty, question, answer, session: sessionId ?? undefined,
+        role, difficulty, question, answer, session: sessionId ?? undefined, context: jobContext,
       }, sessionId ? await acc.token() : "");
       if (data.mode === "ai") modeRef.current = "ai";
       setEvaluation(data.evaluation);
@@ -171,6 +215,7 @@ export function InterviewApp() {
     const s: InterviewSession = {
       id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       role, difficulty, startedAt: startedAtRef.current, finishedAt: new Date().toISOString(), turns, mode: modeRef.current,
+      ...(jobContext && profile ? { target: { title: profile.title || "Your target job", score: profile.score } } : {}),
     };
     const history = saveSession(s);
     setRemaining(canStartInterview(plan, history).remaining);
@@ -229,6 +274,8 @@ export function InterviewApp() {
             </div>
           )}
         </div>
+
+        <JobPanel job={job} profile={profile} enabled={jobOn} onChange={updateJob} onToggle={setJobOn} onClear={clearJob} />
 
         <section className="mb-10">
           <h2 className="mb-4 text-sm font-semibold uppercase tracking-widest text-white/40">1 · Role</h2>

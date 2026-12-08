@@ -9,11 +9,12 @@ export function gradeFor(overall: number): string {
   return "F";
 }
 
+/** Bands line up with the grades: A/A+ ≥ 85 strong hire, B hire, C lean hire, D lean no hire, F no hire. */
 export function hireSignalFor(overall: number): ReportCard["hireSignal"] {
   if (overall >= 85) return "Strong hire";
   if (overall >= 70) return "Hire";
-  if (overall >= 58) return "Lean hire";
-  if (overall >= 42) return "Lean no hire";
+  if (overall >= 60) return "Lean hire";
+  if (overall >= 45) return "Lean no hire";
   return "No hire";
 }
 

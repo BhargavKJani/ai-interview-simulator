@@ -50,3 +50,15 @@ describe("buildReport", () => {
     expect(r.focusAreas[0]).toBe("examples");
   });
 });
+
+describe("grade and hire signal agree", () => {
+  it("never pairs a D or F with a hire signal", async () => {
+    const { gradeFor, hireSignalFor } = await import("@/lib/report");
+    for (let s = 0; s <= 100; s++) {
+      const g = gradeFor(s);
+      const h = hireSignalFor(s);
+      if (g === "D" || g === "F") expect(h).toMatch(/no hire/i);
+      if (g === "C") expect(h).toBe("Lean hire");
+    }
+  });
+});

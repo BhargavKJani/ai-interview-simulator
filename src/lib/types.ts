@@ -6,6 +6,9 @@ export type RoleId =
   | "product-manager"
   | "hr";
 
+import type { CompanyId, InterviewLang } from "./companies";
+import type { SpeechStats } from "./speaking";
+
 export type Difficulty = "junior" | "mid" | "senior";
 
 export type Plan = "free" | "pro";
@@ -40,6 +43,8 @@ export interface Turn {
   evaluation: Evaluation;
   durationSec: number;
   inputMode: "voice" | "text";
+  /** Pace and filler words, for answers given by voice. */
+  speech?: SpeechStats;
 }
 
 export interface InterviewSession {
@@ -50,6 +55,8 @@ export interface InterviewSession {
   finishedAt: string; // ISO
   turns: Turn[];
   mode: "ai" | "demo";
+  company?: CompanyId;
+  lang?: InterviewLang;
   /** Set when the interview was tailored to a real job (resume + job description). */
   target?: { title: string; score: number | null };
 }

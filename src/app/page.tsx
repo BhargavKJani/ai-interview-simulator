@@ -4,10 +4,10 @@ import { ROLES } from "@/lib/roles";
 
 const FEATURES = [
   { icon: "📄", title: "Practice for a real job", body: "Upload your resume and paste the job post. See your match score and missing skills, then get questions about your own projects and what this job asks for." },
-  { icon: "🎙️", title: "Voice-first interviews", body: "The interviewer speaks each question aloud and transcribes your spoken answer in real time with the Web Speech API." },
+  { icon: "🎙️", title: "Voice interviews + speaking feedback", body: "The interviewer speaks each question; you answer out loud. See your pace and filler words (um, like, basically, matlab) after every answer." },
   { icon: "🧠", title: "Claude-powered feedback", body: "Every answer is scored on clarity, depth and relevance, with strengths, fixes and a model answer outline." },
-  { icon: "🎯", title: "Role & level specific", body: "Frontend, Android, Backend, Data, PM and HR rounds at junior, mid and senior difficulty." },
-  { icon: "📊", title: "Report card", body: "A hire-signal verdict, grade, skill radar and question-by-question breakdown after every session." },
+  { icon: "🏢", title: "Company rounds, in Hindi too", body: "TCS, Infosys, Wipro, Accenture, Amazon and startup-style rounds across 6 roles and 3 levels. HR rounds in Hindi or Hinglish." },
+  { icon: "📊", title: "Report card + 7-day plan", body: "Grade, hire signal and question-by-question breakdown, a 7-day prep plan for your weak spots, and a score card to share on WhatsApp or LinkedIn." },
   { icon: "📈", title: "Progress dashboard", body: "Track score trends, streaks and per-role averages so you know exactly when you're ready." },
 ];
 

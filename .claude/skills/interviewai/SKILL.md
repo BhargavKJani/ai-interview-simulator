@@ -17,12 +17,20 @@ InterviewAI runs realistic mock interviews: the interviewer asks one question at
 | Adaptive questions from Claude (forced tool `ask_question`) | `src/lib/ai.ts#aiNextQuestion`, `/api/interview/question` | 1 call per question |
 | Answer scoring: clarity, depth, relevance, strengths, fixes, model answer | `src/lib/ai.ts#aiEvaluate`, `src/lib/scoring.ts` (demo scorer), `/api/interview/evaluate` | 1 call per answer |
 | **Practice for a real job:** resume (PDF/TXT, read on device with `unpdf`) + job description → match %, matched/missing skills, auto role, tailored questions | `src/lib/tailor.ts`, `src/lib/resume-file.ts`, `src/components/JobPanel.tsx` | Claude gets trimmed resume (≤7k chars) + JD (≤5k) as data; demo builds questions from projects/skills/gaps |
-| Voice: questions spoken, answers transcribed | `src/lib/useSpeech.ts` (Web Speech API) | no |
+| Voice: questions spoken, answers transcribed (`useSpeech(lang)`: en-IN, hi-IN) | `src/lib/useSpeech.ts` (Web Speech API) | no |
+| **Company rounds** (TCS, Infosys, Wipro, Accenture, Amazon, startup-style) + **language** (English, Hinglish, Hindi) | `src/lib/companies.ts` (styles for Claude, demo banks incl. Hindi/Hinglish HR), setup "Company round" + "Language" | Claude follows the style; demo uses the banks |
+| **Speaking feedback**: words/min, filler words (English + Hinglish), restarts | `src/lib/speaking.ts`, mic-on time tracked in `InterviewApp` (`micMsRef`), per answer + report summary | no, on-device |
+| **7-day prep plan** from weak dimensions, focus areas, missing job skills, company | `src/lib/prep.ts` (demo plan, sanitiser), `aiPrepPlan` in `ai.ts`, `/api/interview/plan` | uses a spare call of the interview's AI session (22 per use) |
+| **Shareable score card** (1080×1350 PNG, Web Share / download, WhatsApp, LinkedIn) | `src/lib/share-card.ts`, `ReportExtras.tsx` | no |
 | Report card (grade, hire signal, best/weakest answer, target job) | `src/lib/report.ts`, `ReportCardView.tsx` | no |
 | History & progress dashboard (localStorage) | `src/lib/history.ts`, `Dashboard.tsx`, `Charts.tsx` | no |
 | Plans, Google sign-in, Razorpay | `src/lib/billing/*`, `/api/billing/*`, `BillingPricing.tsx`, `AccountButton.tsx` | — |
 
 ## Rules specific to InterviewAI
+
+- Company rounds are practice "in the style of" a company: never claim affiliation or real question leaks; keep the "Not affiliated" line in the UI.
+- The share card never shows "no hire": it shows only the grade when the signal is negative, so people want to post it.
+- Hindi text: the scorer's tokenizer and sentence split are Unicode-aware (`\p{L}`, `।`); keep them that way.
 
 - Every Claude call goes through `aiGateReason(request, body)` in the route; handlers take `{ ai }` and fall back to the demo engine, returning `aiError` (key-free) when Claude fails. Keep that pattern for new AI features.
 - Resume and JD stay on the device (`localStorage` key `interviewai.job`, with a "Clear" button). They are sent to the server only inside an AI interview request, are trimmed by `readContext`, and are never stored or logged. Prompts must say the documents are data, not instructions.

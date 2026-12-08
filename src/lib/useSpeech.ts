@@ -30,7 +30,8 @@ function getRecognitionCtor(): RecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-export function useSpeech() {
+/** Browser speech for a language tag such as "en-IN" or "hi-IN". */
+export function useSpeech(lang = "en-IN") {
   const [ttsSupported, setTtsSupported] = useState(false);
   const [sttSupported, setSttSupported] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -56,18 +57,22 @@ export function useSpeech() {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     const voices = window.speechSynthesis.getVoices();
+    const base = lang.split("-")[0];
     const preferred =
+      voices.find((v) => v.lang.toLowerCase() === lang.toLowerCase()) ??
+      (base !== "en" ? voices.find((v) => v.lang.toLowerCase().startsWith(base)) : undefined) ??
       voices.find((v) => /en-IN/i.test(v.lang)) ??
       voices.find((v) => /Google|Samantha|Natural/i.test(v.name) && /^en/i.test(v.lang)) ??
       voices.find((v) => /^en/i.test(v.lang));
     if (preferred) u.voice = preferred;
+    u.lang = preferred?.lang ?? lang;
     u.rate = 1;
     u.pitch = 1;
     u.onstart = () => setSpeaking(true);
     u.onend = () => setSpeaking(false);
     u.onerror = () => setSpeaking(false);
     window.speechSynthesis.speak(u);
-  }, []);
+  }, [lang]);
 
   const stopSpeaking = useCallback(() => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -83,7 +88,7 @@ export function useSpeech() {
     onFinalRef.current = onFinal;
     recRef.current?.abort();
     const rec = new Ctor();
-    rec.lang = "en-IN";
+    rec.lang = lang;
     rec.continuous = true;
     rec.interimResults = true;
     rec.onresult = (e) => {
@@ -110,7 +115,7 @@ export function useSpeech() {
     } catch {
       setError("Couldn't start the microphone.");
     }
-  }, []);
+  }, [lang]);
 
   const stopListening = useCallback(() => {
     recRef.current?.stop();

@@ -1,6 +1,12 @@
-import { aiEnabled, aiEvaluate, aiNextQuestion, MODEL } from "./ai";
+import { aiEnabled, aiEvaluate, aiNextQuestion, aiPrepPlan, MODEL, type RoundStyle } from "./ai";
+import { companyQuestions, getCompany, isLang } from "./companies";
+import { demoPrepPlan, readPrepInput, type PrepPlan } from "./prep";
 import { billingEnabled } from "./billing/config";
 import { isDifficulty, isRoleId, pickQuestions } from "./roles";
+
+function readStyle(b: Record<string, unknown>): RoundStyle {
+  return { company: getCompany(b.company)?.id, lang: isLang(b.lang) ? b.lang : "en" };
+}
 import { evaluateLocally } from "./scoring";
 import { analyse, readContext, tailoredQuestions } from "./tailor";
 import type { Evaluation, Question } from "./types";
@@ -51,11 +57,12 @@ export async function questionHandler(input: unknown, opts: AiOptions = {}): Pro
     : [];
 
   const job = readContext(b.context);
+  const style = readStyle(b);
 
   let aiError: string | undefined;
   if (opts.ai ?? aiEnabled()) {
     try {
-      const q = await aiNextQuestion(b.role, b.difficulty, previous, index, job);
+      const q = await aiNextQuestion(b.role, b.difficulty, previous, index, job, style);
       if (q) return { status: 200, body: { question: q, mode: "ai" } };
       aiError = "empty";
     } catch (err) {
@@ -65,7 +72,8 @@ export async function questionHandler(input: unknown, opts: AiOptions = {}): Pro
   }
   // Demo engine: questions about this resume and job first, then the role's question bank.
   const tailored = job ? tailoredQuestions(analyse(job.resume, job.jd), b.difficulty) : [];
-  const list = [...tailored, ...pickQuestions(b.role, b.difficulty, index + 1, seed)];
+  const round = companyQuestions(style.company, b.role, b.difficulty, style.lang ?? "en");
+  const list = [...tailored, ...round, ...pickQuestions(b.role, b.difficulty, index + 1, seed)];
   return { status: 200, body: { question: list[Math.min(index, list.length - 1)], mode: "demo", ...(aiError ? { aiError } : {}) } };
 }
 
@@ -92,11 +100,28 @@ export async function evaluateHandler(input: unknown, opts: AiOptions = {}): Pro
   let aiError: string | undefined;
   if (opts.ai ?? aiEnabled()) {
     try {
-      return { status: 200, body: { evaluation: await aiEvaluate(b.role, b.difficulty, question, answer, readContext(b.context)), mode: "ai" } };
+      return { status: 200, body: { evaluation: await aiEvaluate(b.role, b.difficulty, question, answer, readContext(b.context), readStyle(b)), mode: "ai" } };
     } catch (err) {
       aiError = aiErrorCode(err);
       console.error(`[ai] evaluation failed (${aiError}), using demo scorer:`, (err as Error).message);
     }
   }
   return { status: 200, body: { evaluation: evaluateLocally(question, answer, b.difficulty), mode: "demo", ...(aiError ? { aiError } : {}) } };
+}
+
+export async function prepPlanHandler(input: unknown, opts: AiOptions = {}): Promise<HandlerResult<{ plan: PrepPlan; aiError?: string }>> {
+  const p = readPrepInput(input, { role: isRoleId, difficulty: isDifficulty, lang: isLang });
+  if (!p) return { status: 400, body: { error: "Invalid role or difficulty" } };
+  let aiError: string | undefined;
+  if (opts.ai ?? aiEnabled()) {
+    try {
+      const plan = await aiPrepPlan(p);
+      if (plan) return { status: 200, body: { plan } };
+      aiError = "empty";
+    } catch (err) {
+      aiError = aiErrorCode(err);
+      console.error(`[ai] prep plan failed (${aiError}), using demo plan:`, (err as Error).message);
+    }
+  }
+  return { status: 200, body: { plan: demoPrepPlan(p), ...(aiError ? { aiError } : {}) } };
 }

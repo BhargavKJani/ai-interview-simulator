@@ -15,7 +15,7 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 export function tokenize(text: string): string[] {
   return text
     .toLowerCase()
-    .replace(/[^a-z0-9%?!.\-\s]/g, " ")
+    .replace(/[^\p{L}\p{M}\p{N}%?!.\-\s]/gu, " ")
     .split(/\s+/)
     .filter(Boolean);
 }
@@ -51,7 +51,7 @@ export function scoreAnswer(question: Question, answer: string, difficulty: Diff
   const wc = words.length;
   if (wc === 0) return { clarity: 0, depth: 0, relevance: 0 };
 
-  const sentences = answer.split(/[.!?]+/).map((s) => s.trim()).filter(Boolean);
+  const sentences = answer.split(/[.!?।]+/).map((s) => s.trim()).filter(Boolean);
   const avgSentence = wc / Math.max(1, sentences.length);
   const fillerRatio = countOccurrences(answer, FILLERS) / wc;
   const structure = countOccurrences(answer, STRUCTURE_MARKERS);

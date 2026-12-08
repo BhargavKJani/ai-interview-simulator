@@ -47,6 +47,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
   free: [
     `${FREE_LIMIT} AI interviews with Claude`,
     "Resume ↔ job match score and missing skills",
+    "Speaking feedback, shareable score card, quick 7-day plan",
     "Unlimited practice on the demo question bank",
     "Up to 5 questions per interview",
     "Frontend, Android, Data Analyst and HR roles",
@@ -57,13 +58,16 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "All 6 roles, including Backend and Product Manager",
     "Up to 10 questions per interview",
     "Interviews tailored to your resume and the job post",
-    "Perfect the night before an interview",
+    "TCS, Infosys, Amazon-style rounds; HR in Hindi/Hinglish",
+    "7-day prep plan written by Claude",
   ],
   month: [
     `Up to ${PAID_PLANS.month.limit} AI interviews in 30 days`,
     "All 6 roles, including Backend and Product Manager",
     "Up to 10 questions per interview",
     "Interviews tailored to your resume and the job post",
+    "TCS, Infosys, Amazon-style rounds; HR in Hindi/Hinglish",
+    "7-day prep plan written by Claude",
     "Best value for placement season",
   ],
 };

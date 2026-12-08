@@ -14,6 +14,11 @@ import { ScoreBars, ScoreRing } from "./Charts";
 import { ReportCardView } from "./ReportCardView";
 import { JobPanel, type JobDraft } from "./JobPanel";
 import { analyse } from "@/lib/tailor";
+import { COMPANIES, LANGS, speechLang, type CompanyId, type InterviewLang } from "@/lib/companies";
+import { paceLabel, speechStats } from "@/lib/speaking";
+import type { PrepPlan } from "@/lib/prep";
+import { buildReport } from "@/lib/report";
+import { ReportExtras } from "./ReportExtras";
 
 const JOB_KEY = "interviewai.job";
 const EMPTY_JOB: JobDraft = { resume: "", jd: "" };
@@ -58,7 +63,18 @@ export function InterviewApp() {
   const aiSessionRef = useRef<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const speech = useSpeech();
+  const [company, setCompany] = useState<CompanyId | null>(null);
+  const [lang, setLang] = useState<InterviewLang>("en");
+  const speech = useSpeech(speechLang(lang));
+  /** Time the microphone was on for the current answer (for words-per-minute). */
+  const micMsRef = useRef(0);
+  const micStartRef = useRef<number | null>(null);
+  const stopMicClock = () => {
+    if (micStartRef.current !== null) {
+      micMsRef.current += Date.now() - micStartRef.current;
+      micStartRef.current = null;
+    }
+  };
 
   // "Practice for a real job": resume + job description, kept on this device only.
   const [job, setJob] = useState<JobDraft>(EMPTY_JOB);
@@ -133,13 +149,15 @@ export function InterviewApp() {
       try {
         const sessionId = aiSessionRef.current;
         const data = await postJSON<{ question: Question; mode: "ai" | "demo" }>("/api/interview/question", {
-          role, difficulty, index: i, seed: s, session: sessionId ?? undefined, context: jobContext,
+          role, difficulty, index: i, seed: s, session: sessionId ?? undefined, context: jobContext, company: company ?? undefined, lang,
           previous: prev.map((t) => ({ question: t.question.text, answer: t.answer })),
         }, sessionId ? await acc.token() : "");
         setQuestion(data.question);
         setAnswer("");
         setEvaluation(null);
         usedVoiceRef.current = false;
+        micMsRef.current = 0;
+        micStartRef.current = null;
         startRef.current = Date.now();
         setElapsed(0);
         if (voice) speech.speak(data.question.text);
@@ -149,7 +167,7 @@ export function InterviewApp() {
         setLoading(false);
       }
     },
-    [role, difficulty, voice, speech, acc, jobContext],
+    [role, difficulty, voice, speech, acc, jobContext, company, lang],
   );
 
   const start = async () => {
@@ -179,12 +197,13 @@ export function InterviewApp() {
     if (!question) return;
     speech.stopListening();
     speech.stopSpeaking();
+    stopMicClock();
     setLoading(true);
     setError(null);
     try {
       const sessionId = aiSessionRef.current;
       const data = await postJSON<{ evaluation: Evaluation; mode: "ai" | "demo" }>("/api/interview/evaluate", {
-        role, difficulty, question, answer, session: sessionId ?? undefined, context: jobContext,
+        role, difficulty, question, answer, session: sessionId ?? undefined, context: jobContext, company: company ?? undefined, lang,
       }, sessionId ? await acc.token() : "");
       if (data.mode === "ai") modeRef.current = "ai";
       setEvaluation(data.evaluation);
@@ -194,6 +213,7 @@ export function InterviewApp() {
           question, answer, evaluation: data.evaluation,
           durationSec: Math.max(1, Math.round((Date.now() - startRef.current) / 1000)),
           inputMode: usedVoiceRef.current ? "voice" : "text",
+          ...(usedVoiceRef.current && micMsRef.current > 3000 ? { speech: speechStats(answer, micMsRef.current / 1000) } : {}),
         },
       ]);
     } catch (e) {
@@ -215,6 +235,8 @@ export function InterviewApp() {
     const s: InterviewSession = {
       id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       role, difficulty, startedAt: startedAtRef.current, finishedAt: new Date().toISOString(), turns, mode: modeRef.current,
+      ...(company ? { company } : {}),
+      ...(lang !== "en" ? { lang } : {}),
       ...(jobContext && profile ? { target: { title: profile.title || "Your target job", score: profile.score } } : {}),
     };
     const history = saveSession(s);
@@ -225,10 +247,30 @@ export function InterviewApp() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  /** 7-day plan from this interview: uses a call left in this interview's AI session, else the quick plan. */
+  const makePlan = async (): Promise<{ plan: PrepPlan; notice: string | null }> => {
+    if (!session) throw new Error("No interview yet");
+    const r = buildReport(session);
+    const sessionId = aiSessionRef.current;
+    const data = await postJSON<{ plan: PrepPlan }>("/api/interview/plan", {
+      role: session.role, difficulty: session.difficulty, company: session.company, lang: session.lang ?? "en",
+      overall: r.overall, averages: r.averages, focusAreas: r.focusAreas,
+      weakQuestions: r.weakestTurnIndex >= 0 ? [session.turns[r.weakestTurnIndex].question.text] : [],
+      missingSkills: session.target && profile ? profile.missing : [], targetTitle: session.target?.title,
+      session: sessionId ?? undefined,
+    }, sessionId ? await acc.token() : "");
+    const notice = data.plan.mode === "demo" && billing && acc.ai ? (acc.account ? "This is the quick plan. Start an AI interview to get a plan written by Claude." : "Sign in for plans written by Claude.") : null;
+    return { plan: data.plan, notice };
+  };
+
   const toggleMic = () => {
-    if (speech.listening) return speech.stopListening();
+    if (speech.listening) {
+      stopMicClock();
+      return speech.stopListening();
+    }
     speech.stopSpeaking();
     usedVoiceRef.current = true;
+    micStartRef.current = Date.now();
     speech.startListening((t) => setAnswer((a) => (a ? `${a} ${t}` : t)));
   };
 
@@ -303,6 +345,53 @@ export function InterviewApp() {
                 </button>
               );
             })}
+          </div>
+        </section>
+
+        <section className="glass mb-6 p-5" data-testid="round-style">
+          <div className="grid gap-6 lg:grid-cols-[1fr_auto]">
+            <div>
+              <h2 className="mb-1 text-sm font-semibold uppercase tracking-widest text-white/40">Company round <span className="normal-case tracking-normal text-white/30">(optional)</span></h2>
+              <p className="mb-3 text-xs text-white/40">Practise in the style of a company&apos;s campus or hiring round. Not affiliated with these companies.</p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => setCompany(null)}
+                  data-testid="company-none"
+                  className={`rounded-xl border px-3 py-2 text-sm transition ${company === null ? "border-cyan-400/60 bg-cyan-500/10" : "border-white/5 bg-white/[0.02] hover:bg-white/5"}`}
+                >
+                  Any company
+                </button>
+                {COMPANIES.map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => setCompany(c.id)}
+                    data-testid={`company-${c.id}`}
+                    title={c.blurb}
+                    className={`rounded-xl border px-3 py-2 text-left text-sm transition ${company === c.id ? "border-cyan-400/60 bg-cyan-500/10" : "border-white/5 bg-white/[0.02] hover:bg-white/5"}`}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+              {company && <p className="mt-2 text-xs text-white/50">{COMPANIES.find((c) => c.id === company)?.blurb}</p>}
+            </div>
+            <div>
+              <h2 className="mb-1 text-sm font-semibold uppercase tracking-widest text-white/40">Language</h2>
+              <p className="mb-3 text-xs text-white/40">HR rounds in Hindi or Hinglish too.</p>
+              <div className="flex gap-2">
+                {LANGS.map((l) => (
+                  <button
+                    key={l.id}
+                    onClick={() => setLang(l.id)}
+                    data-testid={`lang-${l.id}`}
+                    title={l.blurb}
+                    className={`rounded-xl border px-3 py-2 text-sm transition ${lang === l.id ? "border-pink-400/60 bg-pink-500/10" : "border-white/5 bg-white/[0.02] hover:bg-white/5"}`}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
 
@@ -396,6 +485,7 @@ export function InterviewApp() {
     return (
       <div className="mx-auto max-w-5xl px-5 py-12">
         <ReportCardView session={session} />
+        <ReportExtras session={session} onMakePlan={makePlan} />
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <button className="btn-neon" onClick={() => setPhase("setup")} data-testid="practice-again">Practice again</button>
           <Link href="/dashboard" className="btn-ghost" data-testid="go-dashboard">View progress dashboard →</Link>
@@ -412,7 +502,11 @@ export function InterviewApp() {
   return (
     <div className="mx-auto max-w-4xl px-5 py-10">
       <div className="mb-6 flex items-center justify-between gap-4 text-sm text-white/50">
-        <span>{roleInfo.icon} {roleInfo.title} · {difficulty}</span>
+        <span>
+          {roleInfo.icon} {roleInfo.title} · {difficulty}
+          {company && <> · {COMPANIES.find((c) => c.id === company)?.name} round</>}
+          {lang !== "en" && <> · {LANGS.find((l) => l.id === lang)?.label}</>}
+        </span>
         <span className="font-mono" data-testid="progress-label">Question {index + 1} / {count}</span>
       </div>
       <div className="mb-8 h-1.5 overflow-hidden rounded-full bg-white/5">
@@ -514,6 +608,18 @@ export function InterviewApp() {
             </div>
           </div>
           <p className="mt-4 rounded-xl bg-cyan-400/5 p-4 text-sm text-white/65"><b className="text-cyan-300">What a great answer covers:</b> {evaluation.modelAnswer}</p>
+          {(() => {
+            const sp = turns[turns.length - 1]?.speech;
+            if (!sp) return null;
+            const pace = paceLabel(sp.wpm);
+            return (
+              <p className="mt-3 rounded-xl bg-violet-400/5 p-4 text-sm text-white/70" data-testid="speech-line">
+                🎙️ <b>{sp.wpm} words/min</b> <span className={pace.tone === "warn" ? "text-amber-200" : "text-emerald-300"}>({pace.label})</span>
+                {" · "}
+                {sp.fillerCount ? <>{sp.fillerCount} filler word{sp.fillerCount === 1 ? "" : "s"} ({sp.fillers.slice(0, 2).map((f) => f.word).join(", ")})</> : "no filler words caught"}
+              </p>
+            );
+          })()}
           <div className="mt-6 flex justify-end">
             {isLast ? (
               <button className="btn-neon" onClick={finish} data-testid="finish-btn">See report card →</button>
